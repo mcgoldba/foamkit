@@ -612,10 +612,10 @@ class FolderParser:  # Class is required because 'default_factory' argument
         # caseRelDir = self.path.relative_to(*self.path.parts[:2])
 
         attrList = [('_path', str, field(default=self.path))]
+        internalNames = {}
         
         for obj in (Path(self.casePath) / self.path).iterdir():
         # for obj in Path(self.path).iterdir():
-            internalNames = {}
             #- Ignore polyMesh:
             # logger.debug(f"path.name: {Path(self.path).name}")
             # if Path(self.path).name == 'constant' and obj.name == 'polyMesh':
@@ -1063,6 +1063,15 @@ class _ofCaseBase(_ofTypeBase):
             elif isinstance(obj, ofDictFile):
                 yield loc, self._path / loc / obj._name, obj
 
+        def _folders(obj):
+            """Yield every folder in the case model."""
+            if isinstance(obj, _ofFolderBase):
+                yield obj
+            if isinstance(obj, (_ofCaseBase, _ofFolderBase)):
+                for key, item in obj.attrDict().items():
+                    if not key.startswith('_'):
+                        yield from _folders(item)
+
         #- Check every file first, so a mixed file leaves the case untouched
         for _, loc_, obj in _dictFiles(self):
             if obj._mixedLine is not None:
@@ -1085,6 +1094,10 @@ class _ofCaseBase(_ofTypeBase):
                 savedCase = f_.read()
                 with open(backupPath, 'w') as f:
                     f.write(savedCase)
+
+        for folder in _folders(self):
+            if folder._path is not None:
+                (Path(self._path) / folder._path).mkdir(exist_ok=True, parents=True)
 
         for loc, loc_, obj in _dictFiles(self):
             userMsg(f"Writing dictionary {obj._name} to "\
