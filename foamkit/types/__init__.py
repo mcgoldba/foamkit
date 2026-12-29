@@ -1870,8 +1870,27 @@ class ofList(_ofNamedTypeBase):
                 raise ValueError("ofList value must be a list.")
         else:
             _setKeywordOnly(self, default=[])
+
+    def _itemString(self, item) -> str:
+        """Write a typed item, retaining the outer entry for error messages."""
+        if isinstance(item, ofBool):
+            if not getattr(item, '_valueStr', None):
+                userMsg(f"{_entryLabel(self, 'List')}: cannot write an "
+                        "ofBool item without a value.", 'ERROR')
+            return item._valueStr + "\n"
+        if type(item) is ofList:
+            return item._listString(False, False, self)
+        try:
+            return item.toString(ofRep=False, indent=False)
+        except TypeError as exc:
+            userMsg(f"{_entryLabel(self, 'List')}: cannot write a "
+                    f"{type(item).__name__} item: {exc}", 'ERROR')
+            raise
     
     def toString(self, ofRep=False, indent=True) -> str:
+        return self._listString(ofRep, indent, self)
+
+    def _listString(self, ofRep, indent, entry) -> str:
         if self.name:
             if indent:
                 dStr = printNameStr(self.name)+"( "
@@ -1891,7 +1910,7 @@ class ofList(_ofNamedTypeBase):
                             dStr2[i] = indentStr+dStr2[i]+" "
                         dStr += dStr2[i]
                 elif isinstance(v, list):
-                    dStr += indentStr+ofList(value=v).toString(indent=False).strip()
+                    dStr += indentStr+entry._itemString(ofList(value=v)).strip()
                 elif isinstance(v, ofStr):
                     # dStr += f'"{v}"'
                     dStr+= v.toString(indent=False, ofRep=False).rstrip('\n')+" "
@@ -1902,7 +1921,7 @@ class ofList(_ofNamedTypeBase):
                     else:
                         dStr += v.toListString()+" "
                 elif hasattr(v, 'toString') and callable(getattr(v, 'toString')):
-                    dStr += v.toString(ofRep=False, indent=False).strip()+" "
+                    dStr += entry._itemString(v).strip()+" "
                 else:
                     dStr += str(v).strip()+" "
         return dStr.rstrip() + self._closing(ofRep)
@@ -1955,7 +1974,7 @@ class ofSplitList(ofList):
                         dStr2[i] = (TAB_STR+dStr2[i] if dStr2[i] else '')+"\n"
                         dStr += dStr2[i]
                 elif isinstance(v, list):
-                    dStr += TAB_STR+ofList(value=v).toString()
+                    dStr += TAB_STR+ofList(value=v)._listString(False, True, self)
                     # if any(isinstance(v_, t) for v_ in v for t in [list, dict]):
                     #     dStr += TAB_STR+ofSplitList(value=v).toString()
                     # else:
@@ -1964,8 +1983,7 @@ class ofSplitList(ofList):
                 elif isinstance(v, ofInclude):
                     dStr += TAB_STR+v.toListString()+'\n'
                 elif hasattr(v, 'toString') and callable(getattr(v, 'toString')):
-                    # dStr :qa+= printNameStr(TAB_STR+k)+v.toString()
-                    dStr += TAB_STR+v.toString(ofRep=False, indent=False)
+                    dStr += TAB_STR+self._itemString(v)
                 else:
                     dStr += TAB_STR+str(v)+'\n'
         dStr += self._closing(ofRep)
@@ -2247,7 +2265,7 @@ class ofListGroups(ofList):
             return "(" + " ".join(texts[i]) + ")"
         if not isinstance(group, ofList):
             group = ofList(value=list(group))
-        return group.toString(indent=False).strip()
+        return self._itemString(group).strip()
 
     def toString(self, ofRep=False, indent=True) -> str:
         """Write `name (group 1) (group 2) ...;` on one line."""
