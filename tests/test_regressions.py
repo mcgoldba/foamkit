@@ -4,6 +4,7 @@ import shutil
 import stat
 import sys
 import threading
+from copy import deepcopy
 
 import pytest
 
@@ -32,6 +33,19 @@ def test_large_dictionary_parses(tmp_path):
     n = 3000
     d = _parse(tmp_path, "".join(f"value{i}  {i}.5;\n\n" for i in range(n)))
     assert d.value2999.value == 2999.5
+
+
+def test_repeated_list_parsing_keeps_global_brackets(tmp_path):
+    """Each list used to add another space to the shared delimiters (T-038)."""
+    path = tmp_path / "testDict"
+    path.write_text(HEADER + "points ((1 2 3) (4 5 6));\n")
+    before = deepcopy(fkt.BRACKET_CHARS)
+
+    first = fkt.DictFileParser(path).readDictFile().toString()
+    second = fkt.DictFileParser(path).readDictFile().toString()
+
+    assert fkt.BRACKET_CHARS == before
+    assert first == second
 
 
 def test_named_function_entry_keeps_its_name(tmp_path):

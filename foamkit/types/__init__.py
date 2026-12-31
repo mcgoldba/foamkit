@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field, make_dataclass
 #from selectors import EpollSelector
-from typing import List, Callable, Iterator, Literal, Optional, Tuple
+from typing import List, Callable, Iterator, Literal, Optional, Tuple, TypedDict
 import types
 import copy
 import numbers
@@ -61,7 +61,14 @@ TAB_STR = ""
 TAB_STR_DEBUG = ""
 for _ in range(TAB_SIZE): TAB_STR+= " "
 
-BRACKET_CHARS = {
+
+class _BracketChars(TypedDict):
+    dict: List[str]
+    list: List[str]
+    verbatim: List[List[str]]
+
+
+BRACKET_CHARS: _BracketChars = {
     'dict': ['{', '}'],
     'list': ['(', ')'],
     'verbatim': [
@@ -6483,8 +6490,7 @@ class DictFileParser:
 
         #- Divide value string into entities with list of lists if parentheses
         i=0
-        delimiters = BRACKET_CHARS['list']
-        delimiters.append(" ")
+        delimiters = BRACKET_CHARS['list'] + [" "]
 
         while i < len(values):
             if values[i] == '(':
@@ -6741,8 +6747,7 @@ class DictFileParser:
         Returns:
             i [int]:  The line on which the current list or dictionary ends.
         """
-        opening, closing = BRACKET_CHARS[type][:2]  #- (the 'list' entry is
-                                                    #  appended to elsewhere)
+        opening, closing = BRACKET_CHARS[type]
         level = 0
         inside = False
         for li, lj, c in self._lex(self.lines, self.i):
